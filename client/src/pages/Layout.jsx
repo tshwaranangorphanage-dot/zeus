@@ -148,6 +148,9 @@ export default function Layout() {
                         <MenuLink to="/reports" onPick={() => setMenuOpen(false)}>
                           Daily Report
                         </MenuLink>
+                        <MenuLink to="/whatsapp-bulk" onPick={() => setMenuOpen(false)}>
+                          WhatsApp QR / Bulk
+                        </MenuLink>
                         <MenuLink to="/knowledge-base" onPick={() => setMenuOpen(false)}>
                           AI Knowledge Base
                         </MenuLink>

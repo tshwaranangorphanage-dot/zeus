@@ -100,6 +100,13 @@ export const api = {
     qs.set('tz_offset', String(params.tzOffset ?? -new Date().getTimezoneOffset()));
     return request(`/reports/daily-clients?${qs.toString()}`);
   },
+
+  waQrStatus: () => request('/wa-qr/status'),
+  waQrConnect: () => request('/wa-qr/connect', { method: 'POST' }),
+  waQrLogout: () => request('/wa-qr/logout', { method: 'POST' }),
+  waQrBulk: (payload) => request('/wa-qr/bulk', { method: 'POST', body: payload }),
+  waQrJob: (id) => request(`/wa-qr/bulk/${id}`),
+  waQrCancel: (id) => request(`/wa-qr/bulk/${id}/cancel`, { method: 'POST' }),
   conversation: (id) => request(`/conversations/${id}`),
   reply: (id, payload) => request(`/conversations/${id}/reply`, { method: 'POST', body: payload }),
   editMessage: (id, messageId, body) =>

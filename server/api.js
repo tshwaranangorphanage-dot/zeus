@@ -9,6 +9,7 @@ const { saveUpload, isAllowedMime, mediaTypeFor } = require('./services/uploads'
 const { verifyToken, subscribeWebhook, subscribeAccount } = require('./services/connect');
 const { telegramApi } = require('./services/telegram');
 const { syncConnection } = require('./services/sync');
+const waQr = require('./services/wa-qr');
 const webhooklog = require('./services/webhooklog');
 const dbSnapshot = require('./services/db-snapshot');
 const ai = require('./services/ai');
@@ -801,6 +802,64 @@ router.get('/reports/daily-clients', requireAuth, requireOwner, (req, res) => {
     return res.send(dailyClientsCsv(report));
   }
   res.json({ report });
+});
+
+// ------------------------------------------ WhatsApp Web QR (owner only)
+// A separate personal-number channel: scan once, then send one message to a
+// pasted list of contacts. Bulk sending is rate limited and capped server-side.
+const WA_QR_LIMITS = {
+  max_contacts: waQr.MAX_CONTACTS,
+  min_delay_seconds: Math.round(waQr.MIN_DELAY_MS / 1000),
+  max_delay_seconds: Math.round(waQr.MAX_DELAY_MS / 1000),
+  default_delay_seconds: Math.round(waQr.DEFAULT_DELAY_MS / 1000),
+  max_message_chars: waQr.MAX_MESSAGE_CHARS,
+};
+
+router.get('/wa-qr/status', requireAuth, requireOwner, (_req, res) => {
+  res.json({ status: waQr.getStatus(), jobs: waQr.listJobs(), limits: WA_QR_LIMITS });
+});
+
+router.post('/wa-qr/connect', requireAuth, requireOwner, async (_req, res) => {
+  try {
+    res.json({ status: await waQr.connect() });
+  } catch (e) {
+    res.status(500).json({ error: e.message || 'Could not start WhatsApp' });
+  }
+});
+
+router.post('/wa-qr/logout', requireAuth, requireOwner, async (_req, res) => {
+  try {
+    res.json({ status: await waQr.logout() });
+  } catch (e) {
+    res.status(500).json({ error: e.message || 'Could not logout' });
+  }
+});
+
+router.post('/wa-qr/bulk', requireAuth, requireOwner, (req, res) => {
+  try {
+    const body = req.body || {};
+    const job = waQr.startBulk({
+      numbers: body.numbers ?? body.contacts,
+      message: body.message,
+      defaultCountryCode: body.default_country_code,
+      delaySeconds: body.delay_seconds,
+    });
+    res.status(202).json({ job });
+  } catch (e) {
+    res.status(e.status || 400).json({ error: e.message || 'Could not start the bulk send' });
+  }
+});
+
+router.get('/wa-qr/bulk/:id', requireAuth, requireOwner, (req, res) => {
+  const job = waQr.getJob(req.params.id);
+  if (!job) return res.status(404).json({ error: 'Send job not found' });
+  res.json({ job });
+});
+
+router.post('/wa-qr/bulk/:id/cancel', requireAuth, requireOwner, (req, res) => {
+  const job = waQr.cancelJob(req.params.id);
+  if (!job) return res.status(404).json({ error: 'Send job not found' });
+  res.json({ job });
 });
 
 router.get('/conversations/:id', requireAuth, (req, res) => {

@@ -347,6 +347,7 @@ There are three roles — **owner** > **admin** > **agent**:
 | Promote/demote an admin | ✅ | ❌ | ❌ |
 | Delete an admin | ✅ | ❌ | ❌ |
 | Delete an agent | ✅ | ✅ | ❌ |
+| WhatsApp QR / bulk send | ✅ | ❌ | ❌ |
 
 - Owner account is created from `.env` (`OWNER_EMAIL`, `OWNER_PASSWORD`, `OWNER_NAME`) and cannot be deleted or demoted via API.
 - Admins only manage agents; only the owner can create admins.
@@ -368,6 +369,36 @@ arrived on each channel every day.
 - Deleted chats are excluded. Admins and agents cannot open the page or call
   the API.
 
+## WhatsApp QR + bulk sender (owner only)
+
+This is a **separate personal-number channel** next to the official WhatsApp Cloud
+API connection. It links your own WhatsApp like WhatsApp Web does, and then sends
+one message to a pasted list of contacts.
+
+1. Menu → **WhatsApp QR / Bulk** → **Connect**.
+2. Phone: WhatsApp → **Settings → Linked devices → Link a device** → scan the QR
+   (the QR refreshes automatically).
+3. Paste contacts (one per line or comma separated, e.g. `+92 300 1234567` or
+   `Name 03001234567`), optionally set a **default country code** for local
+   `0300…` numbers, type the message and choose the delay.
+4. **Start bulk send** shows live progress; you can cancel, and copy/reload the
+   numbers that failed.
+
+Limits and safety:
+
+- Max **500 contacts** per send, delay **3–60 s** (default 7 s, randomised),
+  message up to **4096** characters. Invalid numbers are reported, duplicates are
+  removed.
+- One send runs at a time; progress survives a page reload and a server restart
+  only keeps the final summary in memory.
+- Session keys are stored **encrypted** in SQLite (`wa_qr_auth`), so the R2
+  snapshot restores the linked device after a deploy and the QR does not have to
+  be scanned again. If `JWT_SECRET` changes, scan the QR again.
+- Bulk/unsolicited messages can get a personal number **limited or banned**. Only
+  message people who agreed, keep a 5–10 s delay, and avoid identical text to
+  hundreds of unknown numbers.
+- Owner only: admins and agents get `403` from these endpoints.
+
 ## API (short)
 
 | Method | Endpoint | Task |
@@ -378,6 +409,12 @@ arrived on each channel every day.
 | POST | `/api/auth/login` | agent login → JWT |
 | GET | `/api/conversations?channel=&status=` | inbox list |
 | GET | `/api/reports/daily-clients?days=14&tz_offset=300&format=csv` | daily new clients per channel (owner) |
+| GET | `/api/wa-qr/status` | WhatsApp Web session + recent send jobs (owner) |
+| POST | `/api/wa-qr/connect` | start the session, get a QR (owner) |
+| POST | `/api/wa-qr/logout` | unlink the WhatsApp device (owner) |
+| POST | `/api/wa-qr/bulk` | start a bulk send (owner): `{ numbers, message, default_country_code, delay_seconds }` |
+| GET | `/api/wa-qr/bulk/:id` | send progress per contact (owner) |
+| POST | `/api/wa-qr/bulk/:id/cancel` | cancel a running send (owner) |
 | GET | `/api/conversations/:id` | thread |
 | POST | `/api/conversations/:id/reply` | send a reply |
 | POST | `/api/conversations/:id/status` | change status |

@@ -93,6 +93,14 @@ CREATE TABLE IF NOT EXISTS app_meta (
   value TEXT
 );
 
+-- WhatsApp Web (QR login) session keys for the owner's bulk sender. Keeping
+-- them in SQLite means the existing R2 snapshot restores the linked session
+-- after a deploy, so the QR does not have to be scanned again.
+CREATE TABLE IF NOT EXISTS wa_qr_auth (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
 -- AI Knowledge Base. FAQs are the ONLY source of approved business answers
 -- for the AI receptionist. Everything is stored in SQLite so admin edits are
 -- live immediately - no redeploy or code change is needed.
