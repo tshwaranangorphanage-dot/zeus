@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
+import { contactsFromInput, parseVCard } from '../vcard';
 
 const PHASE_META = {
   disconnected: {
@@ -82,6 +83,7 @@ export default function WhatsAppBulk() {
   const [jobId, setJobId] = useState(null);
   const [job, setJob] = useState(null);
   const jobIdRef = useRef(null);
+  const fileInputRef = useRef(null);
   const statusBusyRef = useRef(false);
 
   useEffect(() => {
@@ -199,8 +201,13 @@ export default function WhatsAppBulk() {
     setErr('');
     setNotice('');
     try {
+      // If a whole vCard file was pasted into the box, turn it into plain
+      // number lines before sending.
+      const resolved = contactsFromInput(numbers);
+      if (resolved.imported && resolved.text !== numbers) setNumbers(resolved.text);
+
       const { job: created } = await api.waQrBulk({
-        numbers,
+        numbers: resolved.text,
         message,
         default_country_code: countryCode.replace(/\D/g, ''),
         delay_seconds: Number(delaySeconds) || limits?.default_delay_seconds || 7,
@@ -229,8 +236,8 @@ export default function WhatsAppBulk() {
 
   const contactCount = useMemo(
     () =>
-      numbers
-        .split(/[\n,;]+/)
+      contactsFromInput(numbers)
+        .text.split(/[\n,;]+/)
         .map((value) => value.trim())
         .filter(Boolean).length,
     [numbers]
@@ -260,6 +267,59 @@ export default function WhatsAppBulk() {
     if (!failedNumbers.length) return;
     setNumbers(failedNumbers.map((item) => item.number).join('\n'));
     setNotice('Failed numbers loaded into the contact box.');
+  }
+
+  async function handleVcfFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // allow picking the same file again
+    if (!file) return;
+
+    if (file.size > 8 * 1024 * 1024) {
+      setErr('vCard file bohot badi hai (max 8 MB).');
+      return;
+    }
+
+    let parsed;
+    try {
+      parsed = parseVCard(await file.text());
+    } catch {
+      setErr('vCard file read nahi ho saki.');
+      return;
+    }
+
+    if (!parsed.has_cards) {
+      setErr('Is file me koi vCard contact nahi mila (.vcf file select karein).');
+      return;
+    }
+    if (!parsed.contacts.length) {
+      setErr('Contacts mile, lekin kisi me phone number nahi tha.');
+      return;
+    }
+
+    // Merge with whatever is already in the box and skip duplicates by number.
+    const existing = numbers
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const keyOf = (line) => line.replace(/\D/g, '').replace(/^00/, '');
+    const seen = new Set(existing.map(keyOf));
+    const added = [];
+    for (const contact of parsed.contacts) {
+      const key = keyOf(contact.line);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      added.push(contact.line);
+    }
+
+    setNumbers([...existing, ...added].join('\n'));
+    setErr('');
+    const extras = [];
+    if (parsed.without_number) extras.push(`${parsed.without_number} bina number`);
+    setNotice(
+      `${added.length} number ${file.name} se import hue${extras.length ? ` (${extras.join(', ')})` : ''}. ${
+        parsed.contacts.length - added.length
+      } duplicate skip.`
+    );
   }
 
   return (
@@ -356,24 +416,45 @@ export default function WhatsAppBulk() {
           </div>
 
           <form onSubmit={startSend} className="mt-3 space-y-3">
-            <label className="block">
-              <span className="mb-1 flex items-center justify-between gap-2 text-xs font-semibold text-slate-600">
-                <span>Contacts (one per line, or comma separated)</span>
-                <span className="font-normal text-slate-400">{contactCount} entries</span>
-              </span>
+            <div>
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-600">
+                  Contacts (one per line, comma separated, or import a .vcf)
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className="text-xs font-normal text-slate-400">{contactCount} entries</span>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={jobRunning}
+                    className="rounded-lg border border-brand bg-white px-2.5 py-1 text-xs font-semibold text-brand transition hover:bg-brand-soft disabled:opacity-50"
+                  >
+                    Import .vcf
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".vcf,.vcard,text/vcard,text/x-vcard,text/plain"
+                    className="hidden"
+                    onChange={handleVcfFile}
+                  />
+                </span>
+              </div>
               <textarea
+                aria-label="Contacts"
                 value={numbers}
                 onChange={(e) => setNumbers(e.target.value)}
                 rows={6}
-                placeholder={'923001234567\n923451234567\nName 03001234567'}
+                placeholder={'923001234567\n923451234567\nName 03001234567\n\n…ya .vcf file import karein'}
                 disabled={jobRunning}
                 className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm outline-none transition focus:border-lemon disabled:bg-slate-50"
               />
               <span className="mt-1 block text-[10px] text-slate-400">
                 Full number with country code best hai (e.g. +92 300 1234567). Local 0300… numbers
-                ke liye country code neeche dein. Duplicates automatically remove hote hain.
+                ke liye country code neeche dein. Duplicates automatically remove hote hain. Phone /
+                Google Contacts se export ki hui .vcf file bhi import ho sakti hai.
               </span>
-            </label>
+            </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">

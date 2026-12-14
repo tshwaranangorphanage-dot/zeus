@@ -380,7 +380,9 @@ one message to a pasted list of contacts.
    (the QR refreshes automatically).
 3. Paste contacts (one per line or comma separated, e.g. `+92 300 1234567` or
    `Name 03001234567`), optionally set a **default country code** for local
-   `0300…` numbers, type the message and choose the delay.
+   `0300…` numbers, type the message and choose the delay. Instead of pasting,
+   you can **Import .vcf** — a contacts file exported from Phone / Google
+   Contacts / WhatsApp. Names in the file are kept, duplicates are skipped.
 4. **Start bulk send** shows live progress; you can cancel, and copy/reload the
    numbers that failed.
 
