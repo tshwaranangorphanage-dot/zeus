@@ -394,6 +394,14 @@ Personalisation:
   has no name the token is simply removed.
 - The **+ {name}** button inserts the token at the cursor.
 
+Inbox:
+
+- Incoming messages on the linked personal number appear in the normal **Inbox**
+  under the **WhatsApp QR** channel (text, images, stickers, video, audio,
+  documents). Reply from the chat box like any other channel and the answer goes
+  out over WhatsApp Web. The channel only appears after the first message; it is
+  not a credentials-based connection on the Channels page.
+
 Limits and safety:
 
 - Max **500 contacts** per send, delay **3–60 s** (default 7 s, randomised),

@@ -10,12 +10,21 @@
 
 const QRCode = require('qrcode');
 const pino = require('pino');
+const fs = require('node:fs');
+const path = require('node:path');
+const config = require('../config');
 const db = require('../db');
 const dbSnapshot = require('./db-snapshot');
 const { encrypt, decrypt } = require('./crypto');
 const { broadcast } = require('../realtime');
+const { saveUpload } = require('./uploads');
 
 const logger = pino({ level: process.env.WA_QR_LOG_LEVEL || 'silent' });
+
+// Personal-number chats live in their own channel so they never mix with the
+// official WhatsApp Cloud API conversations (different transport, different
+// number, different reply path).
+const CHANNEL = 'whatsapp_qr';
 
 const MAX_CONTACTS = 500;
 const MIN_DELAY_MS = 3000;
@@ -216,6 +225,7 @@ async function connect() {
     });
     sock = socket;
     socket.ev.on('creds.update', saveCreds);
+    socket.ev.on('messages.upsert', onMessagesUpsert);
 
     socket.ev.on('connection.update', (update) => {
       if (sock !== socket) return;
@@ -384,6 +394,271 @@ function normalizeNumber(value, defaultCountryCode) {
 
   if (digits.length < 8 || digits.length > 15) return null;
   return digits;
+}
+
+// ------------------------------------------------------------- inbox (inbound)
+// Messages that arrive on the linked personal number become normal inbox
+// conversations in their own channel, so they can be read and replied to from
+// the dashboard like every other channel.
+
+const MIME_BY_EXT = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.mp4': 'video/mp4',
+  '.mov': 'video/quicktime',
+  '.webm': 'video/webm',
+  '.3gp': 'video/3gpp',
+  '.mkv': 'video/x-matroska',
+  '.pdf': 'application/pdf',
+  '.txt': 'text/plain',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.opus': 'audio/ogg',
+  '.m4a': 'audio/mp4',
+  '.wav': 'audio/wav',
+};
+
+// WhatsApp wraps some messages (disappearing, view-once, captions, edits).
+function unwrapMessage(message) {
+  let current = message;
+  for (let i = 0; i < 5 && current; i += 1) {
+    const next =
+      current.ephemeralMessage?.message ||
+      current.viewOnceMessage?.message ||
+      current.viewOnceMessageV2?.message ||
+      current.viewOnceMessageV2Extension?.message ||
+      current.documentWithCaptionMessage?.message ||
+      current.editedMessage?.message;
+    if (!next) break;
+    current = next;
+  }
+  return current || null;
+}
+
+function inboundJid(key) {
+  const remote = String(key?.remoteJid || '');
+  const alt = String(key?.remoteJidAlt || '');
+  // Newer accounts can address the chat by a LID; remoteJidAlt usually carries
+  // the phone-number JID. Reply to whichever one is present.
+  if (remote.endsWith('@s.whatsapp.net')) return remote;
+  if (alt.endsWith('@s.whatsapp.net')) return alt;
+  if (remote.endsWith('@lid')) return remote;
+  if (alt.endsWith('@lid')) return alt;
+  return null; // groups, status@broadcast, newsletters
+}
+
+function textFromContent(m) {
+  return String(
+    m.conversation ||
+      m.extendedTextMessage?.text ||
+      m.imageMessage?.caption ||
+      m.videoMessage?.caption ||
+      m.documentMessage?.caption ||
+      m.buttonsResponseMessage?.selectedDisplayText ||
+      m.listResponseMessage?.title ||
+      m.templateButtonReplyMessage?.selectedDisplayText ||
+      m.interactiveResponseMessage?.body?.text ||
+      ''
+  ).trim();
+}
+
+function mediaFromContent(m) {
+  if (m.imageMessage) {
+    return { type: 'image', mediaType: 'image', mime: m.imageMessage.mimetype || 'image/jpeg', fileName: 'wa-image.jpg', placeholder: '[Image]' };
+  }
+  if (m.stickerMessage) {
+    return { type: 'sticker', mediaType: 'image', mime: m.stickerMessage.mimetype || 'image/webp', fileName: 'wa-sticker.webp', placeholder: '[Sticker]' };
+  }
+  if (m.videoMessage) {
+    return { type: 'video', mediaType: 'video', mime: m.videoMessage.mimetype || 'video/mp4', fileName: 'wa-video.mp4', placeholder: '[Video]' };
+  }
+  if (m.audioMessage) {
+    return {
+      type: 'audio',
+      mediaType: 'audio',
+      mime: m.audioMessage.mimetype || 'audio/ogg',
+      fileName: 'wa-audio.ogg',
+      placeholder: m.audioMessage.ptt ? '[Voice message]' : '[Audio]',
+    };
+  }
+  if (m.documentMessage) {
+    const name = String(m.documentMessage.fileName || '').trim();
+    return {
+      type: 'document',
+      mediaType: 'document',
+      mime: m.documentMessage.mimetype || 'application/octet-stream',
+      fileName: name || 'wa-document',
+      placeholder: name ? `[Document: ${name}]` : '[Document]',
+    };
+  }
+  return null;
+}
+
+async function downloadIncomingMedia(msg, media) {
+  try {
+    const { downloadMediaMessage } = await loadLib();
+    const buffer = await downloadMediaMessage(msg, 'buffer', {});
+    if (!buffer || !buffer.length) return null;
+    const saved = await saveUpload(Buffer.from(buffer), media.fileName, media.mime);
+    return { url: saved.url, media_type: saved.media_type || media.mediaType };
+  } catch (e) {
+    console.warn(`[wa-qr] media download fail (${media.type}): ${e.message}`);
+    return null;
+  }
+}
+
+async function handleIncomingMessage(msg) {
+  const key = msg?.key || {};
+  if (key.fromMe) return;
+  const jid = inboundJid(key);
+  if (!jid) return;
+
+  const content = unwrapMessage(msg.message);
+  if (!content || content.protocolMessage || content.senderKeyDistributionMessage || content.reactionMessage) {
+    return;
+  }
+
+  const media = mediaFromContent(content);
+  const caption = textFromContent(content);
+  if (!media && !caption) return;
+
+  const phone = jid.endsWith('@s.whatsapp.net')
+    ? jid.split('@')[0].split(':')[0].replace(/\D/g, '')
+    : '';
+  const externalId = phone || jid;
+  const pushName = String(msg.pushName || '').trim();
+
+  const conversation = db.findOrCreateConversation({
+    channel: CHANNEL,
+    externalId,
+    contactName: pushName || (phone ? `+${phone}` : 'WhatsApp contact'),
+    connectionId: null,
+  });
+
+  // A reconnect can replay recent messages - store every id only once.
+  if (key.id && db.findMessageByMetaId(key.id, conversation.id)) return;
+
+  db.incrementUnread(conversation.id, false);
+  db.reopenIfResolved(conversation.id);
+
+  let body = caption;
+  let type = 'text';
+  let mediaType = null;
+  let mediaUrl = null;
+
+  if (media) {
+    type = media.type;
+    mediaType = media.mediaType;
+    const saved = await downloadIncomingMedia(msg, media);
+    if (saved) {
+      mediaUrl = saved.url;
+      mediaType = saved.media_type || mediaType;
+    }
+    if (!body) body = media.placeholder;
+  }
+
+  const record = db.addMessage({
+    conversationId: conversation.id,
+    direction: 'inbound',
+    body,
+    type,
+    metaId: key.id || null,
+    mediaType,
+    mediaUrl,
+    sender: 'customer',
+  });
+
+  const full = db.getConversation(conversation.id);
+  broadcast('message', { conversation: full, message: record });
+  console.log(`[wa-qr] <- ${pushName || externalId}: ${media ? `[${type}]` : body.slice(0, 80)}`);
+}
+
+function onMessagesUpsert(update) {
+  const { messages, type } = update || {};
+  if (type !== 'notify' || !Array.isArray(messages)) return;
+  for (const message of messages) {
+    handleIncomingMessage(message).catch((e) =>
+      console.warn(`[wa-qr] inbound fail: ${e.message}`)
+    );
+  }
+}
+
+// ------------------------------------------------------------- outbound replies
+// Used by the inbox reply endpoint (send.js) for whatsapp_qr conversations.
+
+async function attachmentContent(attachment, caption) {
+  const url = String(attachment?.url || '');
+  let buffer;
+  let mime;
+  let name;
+  if (url.startsWith('/uploads/')) {
+    const file = path.join(config.uploadDir, path.basename(url));
+    buffer = fs.readFileSync(file);
+    name = path.basename(file);
+    mime = MIME_BY_EXT[path.extname(file).toLowerCase()] || 'application/octet-stream';
+  } else if (/^https?:\/\//i.test(url)) {
+    const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
+    if (!res.ok) throw new Error(`Attachment download failed (${res.status})`);
+    buffer = Buffer.from(await res.arrayBuffer());
+    mime = (res.headers.get('content-type') || '').split(';')[0].trim() || 'application/octet-stream';
+    name = path.basename(new URL(url).pathname) || 'file';
+  } else {
+    return null;
+  }
+
+  const kind = String(attachment.type || '').toLowerCase();
+  if (kind === 'image') return { image: buffer, mimetype: mime, caption: caption || undefined };
+  if (kind === 'video') return { video: buffer, mimetype: mime, caption: caption || undefined };
+  if (kind === 'audio') return { audio: buffer, mimetype: mime, ptt: false };
+  return { document: buffer, mimetype: mime, fileName: name, caption: caption || undefined };
+}
+
+async function sendText(to, text, attachment) {
+  if (state.phase !== 'open' || !sock) {
+    return {
+      ok: false,
+      error: 'WhatsApp QR is not connected. Open "WhatsApp QR / Bulk" and scan the QR.',
+    };
+  }
+
+  const raw = String(to || '').trim();
+  if (!raw) return { ok: false, error: 'Missing WhatsApp contact id' };
+
+  let jid = raw;
+  if (!jid.includes('@')) {
+    const digits = normalizeNumber(jid);
+    if (!digits) return { ok: false, error: 'Invalid WhatsApp number' };
+    jid = `${digits}@s.whatsapp.net`;
+  }
+
+  try {
+    if (jid.endsWith('@s.whatsapp.net')) {
+      const number = jid.split('@')[0];
+      const found = await sock.onWhatsApp(number);
+      const match = Array.isArray(found) ? found.find((entry) => entry && entry.exists) : null;
+      if (!match) return { ok: false, error: 'This number is not on WhatsApp' };
+      if (match.jid) jid = match.jid;
+    }
+
+    const content = attachment?.url
+      ? await attachmentContent(attachment, text)
+      : { text: text || '' };
+    if (!content) return { ok: false, error: 'Could not read the attachment' };
+    if (!content.text && !attachment?.url) return { ok: false, error: 'Message is empty' };
+
+    const sent = await sock.sendMessage(jid, content);
+    return { ok: true, data: { message_id: sent?.key?.id || null } };
+  } catch (e) {
+    return { ok: false, error: String(e?.message || e) };
+  }
+}
+
+function autoStart() {
+  if (!hasSession()) return;
+  connect().catch((e) => console.warn(`[wa-qr] auto-connect failed: ${e.message}`));
 }
 
 function jitter(ms) {
@@ -621,6 +896,8 @@ module.exports = {
   normalizeNumber,
   splitNameAndNumber,
   personalize,
+  sendText,
+  CHANNEL,
   hasSession,
   MIN_DELAY_MS,
   MAX_DELAY_MS,

@@ -1,9 +1,17 @@
 export const CHANNELS = {
-  facebook: { label: 'Facebook', short: 'FB', color: '#1877f2' },
-  instagram: { label: 'Instagram', short: 'IG', color: '#e4405f' },
-  whatsapp: { label: 'WhatsApp', short: 'WA', color: '#075e54' },
-  telegram: { label: 'Telegram', short: 'TG', color: '#229ED9' },
+  facebook: { label: 'Facebook', short: 'FB', color: '#1877f2', managed: true },
+  instagram: { label: 'Instagram', short: 'IG', color: '#e4405f', managed: true },
+  whatsapp: { label: 'WhatsApp', short: 'WA', color: '#075e54', managed: true },
+  telegram: { label: 'Telegram', short: 'TG', color: '#229ED9', managed: true },
+  // Personal number linked by scanning the WhatsApp Web QR. It is not a
+  // credentials-based connection, so the Channels page does not offer to add it.
+  whatsapp_qr: { label: 'WhatsApp QR', short: 'WAQ', color: '#25d366', managed: false },
 };
+
+// Only the credentials-based channels can be added/edited on the Channels page.
+export const CONNECTION_CHANNELS = Object.fromEntries(
+  Object.entries(CHANNELS).filter(([, meta]) => meta.managed)
+);
 
 export function channelOf(key) {
   return CHANNELS[key] || { label: key || 'Unknown', short: '?', color: '#888' };

@@ -318,6 +318,12 @@ function dispatchSend(channelOrConversation, externalId, text, attachment) {
       return sendWhatsApp(creds, externalId, text, attachment);
     case 'telegram':
       return sendTelegram(creds, externalId, text, attachment);
+    case 'whatsapp_qr': {
+      // Personal number linked through WhatsApp Web (QR). Required lazily so
+      // the Meta/Telegram senders stay independent of the Baileys module.
+      const waQr = require('./wa-qr');
+      return waQr.sendText(externalId, text, attachment);
+    }
     default:
       return Promise.resolve({ ok: false, error: `Unknown channel: ${channel}` });
   }

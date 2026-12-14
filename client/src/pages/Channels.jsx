@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
-import { CHANNELS } from '../channels';
+import { CHANNELS, CONNECTION_CHANNELS } from '../channels';
 
 // Each channel has different fields, so the form schema is per-channel too.
 const FIELDS = {
@@ -378,7 +378,7 @@ function AddForm({ onAdded, onToast }) {
       className="rounded-xl border border-lemon-soft bg-white p-4 shadow"
     >
       <div className="flex flex-wrap gap-2">
-        {Object.entries(CHANNELS).map(([key, c]) => (
+        {Object.entries(CONNECTION_CHANNELS).map(([key, c]) => (
           <button
             key={key}
             type="button"
@@ -449,7 +449,7 @@ export default function Channels() {
     if (!bad) setTimeout(() => setToast(null), 4000);
   }
 
-  const grouped = Object.keys(CHANNELS).map((key) => ({
+  const grouped = Object.keys(CONNECTION_CHANNELS).map((key) => ({
     key,
     items: connections.filter((c) => c.channel === key),
   }));
@@ -478,7 +478,7 @@ export default function Channels() {
       </div>
 
       {grouped.map(({ key, items }) => {
-        const meta = CHANNELS[key];
+        const meta = CONNECTION_CHANNELS[key];
         return (
           <div key={key} className="mt-6">
             <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">

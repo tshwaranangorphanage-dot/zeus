@@ -385,6 +385,11 @@ export default function WhatsAppBulk() {
                 </span>
               </div>
               <p className="mt-1 max-w-xl text-xs text-slate-500">{statusText(status)}</p>
+              {phase === 'open' ? (
+                <p className="mt-1 max-w-xl text-xs text-emerald-600">
+                  Is number par aane wali chats Inbox me “WhatsApp QR” channel ke neeche show hoti hain — wahin se reply bhi kar sakte hain.
+                </p>
+              ) : null}
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {phase === 'open' ? (
