@@ -386,6 +386,14 @@ one message to a pasted list of contacts.
 4. **Start bulk send** shows live progress; you can cancel, and copy/reload the
    numbers that failed.
 
+Personalisation:
+
+- Write `{name}` (or `{naam}`) anywhere in the message — each contact gets their
+  own saved name, e.g. `Assalam o Alaikum {name}!` → `Assalam o Alaikum Ali Khan!`.
+  Names come from the `.vcf` import or from `Name 0300...` lines. When a contact
+  has no name the token is simply removed.
+- The **+ {name}** button inserts the token at the cursor.
+
 Limits and safety:
 
 - Max **500 contacts** per send, delay **3–60 s** (default 7 s, randomised),

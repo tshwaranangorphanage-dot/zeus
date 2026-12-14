@@ -390,6 +390,42 @@ function jitter(ms) {
   return Math.round(ms * (0.75 + Math.random() * 0.5));
 }
 
+// A contacts line can carry a display name in front of the number, which is the
+// format the .vcf import writes ("Ali Khan +92 300 1234567"). Return both.
+function splitNameAndNumber(value, defaultCountryCode) {
+  const text = String(value || '').trim();
+  const number = normalizeNumber(text, defaultCountryCode);
+  if (!number) return { number: null, name: '' };
+
+  const chunks = text.match(/\+?\d[\d\s().-]{5,}\d/g) || [];
+  let name = text;
+  if (chunks.length) {
+    const last = chunks[chunks.length - 1];
+    const at = text.lastIndexOf(last);
+    if (at >= 0) name = `${text.slice(0, at)} ${text.slice(at + last.length)}`;
+  }
+  name = name
+    .replace(/[@/\\|:=*#~+]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[-–—\s]+|[-–—\s]+$/g, '')
+    .trim();
+  return { number, name };
+}
+
+// `{name}` / `{naam}` in the message is replaced per contact with the name from
+// the contacts list. With no saved name the token disappears and the spacing
+// before punctuation is cleaned up.
+function personalize(text, name) {
+  let out = String(text || '');
+  for (const token of [/\{\{name\}\}/gi, /\{\{naam\}\}/gi, /\{name\}/gi, /\{naam\}/gi]) {
+    out = out.replace(token, name || '');
+  }
+  return out
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\s+([,.!?;:])/g, '$1')
+    .trim();
+}
+
 function jobSummary(job) {
   return {
     id: job.id,
@@ -462,10 +498,11 @@ function startBulk({ numbers, message, defaultCountryCode, delaySeconds } = {}) 
   const seen = new Set();
   const results = [];
   for (const raw of raws) {
-    const number = normalizeNumber(raw, defaultCountryCode);
+    const { number, name } = splitNameAndNumber(raw, defaultCountryCode);
     if (!number) {
       results.push({
         number: raw.slice(0, 40),
+        name: '',
         status: 'invalid',
         error: 'Invalid number. Include the country code, e.g. +92 300 1234567.',
         message_id: null,
@@ -474,7 +511,7 @@ function startBulk({ numbers, message, defaultCountryCode, delaySeconds } = {}) 
     }
     if (seen.has(number)) continue;
     seen.add(number);
-    results.push({ number, status: 'pending', error: null, message_id: null });
+    results.push({ number, name, status: 'pending', error: null, message_id: null });
   }
 
   if (!results.some((item) => item.status === 'pending')) {
@@ -521,7 +558,7 @@ function startBulk({ numbers, message, defaultCountryCode, delaySeconds } = {}) 
         const match = Array.isArray(found) ? found.find((entry) => entry && entry.exists) : null;
         if (!match) throw new Error('This number is not on WhatsApp');
         const jid = match.jid || `${item.number}@s.whatsapp.net`;
-        const sent = await sock.sendMessage(jid, { text });
+        const sent = await sock.sendMessage(jid, { text: personalize(text, item.name) });
         item.status = 'sent';
         item.message_id = sent?.key?.id || null;
         job.sent += 1;
@@ -582,6 +619,8 @@ module.exports = {
   listJobs,
   cancelJob,
   normalizeNumber,
+  splitNameAndNumber,
+  personalize,
   hasSession,
   MIN_DELAY_MS,
   MAX_DELAY_MS,

@@ -84,6 +84,7 @@ export default function WhatsAppBulk() {
   const [job, setJob] = useState(null);
   const jobIdRef = useRef(null);
   const fileInputRef = useRef(null);
+  const messageRef = useRef(null);
   const statusBusyRef = useRef(false);
 
   useEffect(() => {
@@ -267,6 +268,28 @@ export default function WhatsAppBulk() {
     if (!failedNumbers.length) return;
     setNumbers(failedNumbers.map((item) => item.number).join('\n'));
     setNotice('Failed numbers loaded into the contact box.');
+  }
+
+  function insertNameToken() {
+    const token = '{name}';
+    const limit = limits?.max_message_chars || 4096;
+    if (message.length + token.length > limit) {
+      setErr(`Message limit ${limit} characters hai.`);
+      return;
+    }
+    const el = messageRef.current;
+    if (!el) {
+      setMessage((current) => `${current}${token}`);
+      return;
+    }
+    const start = el.selectionStart ?? message.length;
+    const end = el.selectionEnd ?? start;
+    setMessage(`${message.slice(0, start)}${token}${message.slice(end)}`);
+    requestAnimationFrame(() => {
+      el.focus();
+      const caret = start + token.length;
+      el.setSelectionRange(caret, caret);
+    });
   }
 
   async function handleVcfFile(e) {
@@ -486,23 +509,40 @@ export default function WhatsAppBulk() {
               </label>
             </div>
 
-            <label className="block">
-              <span className="mb-1 flex items-center justify-between gap-2 text-xs font-semibold text-slate-600">
-                <span>Message</span>
-                <span className="font-normal text-slate-400">
-                  {message.length}/{limits?.max_message_chars || 4096}
+            <div>
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-600">Message</span>
+                <span className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={insertNameToken}
+                    disabled={jobRunning}
+                    title="Har contact ke sath uska saved naam lag jayega"
+                    className="rounded-md border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    + {'{name}'}
+                  </button>
+                  <span className="text-xs font-normal text-slate-400">
+                    {message.length}/{limits?.max_message_chars || 4096}
+                  </span>
                 </span>
-              </span>
+              </div>
               <textarea
+                ref={messageRef}
+                aria-label="Message"
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 rows={5}
                 maxLength={limits?.max_message_chars || 4096}
-                placeholder="Assalam o Alaikum! …"
+                placeholder={'Assalam o Alaikum {name}, …'}
                 disabled={jobRunning}
                 className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-lemon disabled:bg-slate-50"
               />
-            </label>
+              <span className="mt-1 block text-[10px] text-slate-400">
+                {'{name}'} likhein to har contact ke sath uska saved naam automatically aa jayega
+                (jaise .vcf se import hua naam). Naam na ho to token khali reh jata hai.
+              </span>
+            </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] text-slate-400">
@@ -606,8 +646,13 @@ export default function WhatsAppBulk() {
                   <tbody className="divide-y divide-slate-100">
                     {jobResults.map((item, index) => (
                       <tr key={`${item.number}-${index}`}>
-                        <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-slate-700">
-                          {item.number}
+                        <td className="px-3 py-2 align-top">
+                          {item.name ? (
+                            <div className="text-xs font-medium text-slate-700">{item.name}</div>
+                          ) : null}
+                          <div className="whitespace-nowrap font-mono text-xs text-slate-500">
+                            {item.number}
+                          </div>
                         </td>
                         <td className="whitespace-nowrap px-3 py-2">
                           <ResultBadge status={item.status} />
