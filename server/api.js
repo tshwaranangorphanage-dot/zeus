@@ -813,6 +813,7 @@ const WA_QR_LIMITS = {
   max_delay_seconds: Math.round(waQr.MAX_DELAY_MS / 1000),
   default_delay_seconds: Math.round(waQr.DEFAULT_DELAY_MS / 1000),
   max_message_chars: waQr.MAX_MESSAGE_CHARS,
+  max_caption_chars: waQr.MAX_CAPTION_CHARS,
 };
 
 router.get('/wa-qr/status', requireAuth, requireOwner, (_req, res) => {
@@ -835,14 +836,16 @@ router.post('/wa-qr/logout', requireAuth, requireOwner, async (_req, res) => {
   }
 });
 
-router.post('/wa-qr/bulk', requireAuth, requireOwner, (req, res) => {
+router.post('/wa-qr/bulk', requireAuth, requireOwner, async (req, res) => {
   try {
     const body = req.body || {};
-    const job = waQr.startBulk({
+    const job = await waQr.startBulk({
       numbers: body.numbers ?? body.contacts,
       message: body.message,
       defaultCountryCode: body.default_country_code,
       delaySeconds: body.delay_seconds,
+      mediaUrl: body.media_url,
+      mediaType: body.media_type,
     });
     res.status(202).json({ job });
   } catch (e) {

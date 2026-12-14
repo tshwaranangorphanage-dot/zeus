@@ -383,7 +383,9 @@ one message to a pasted list of contacts.
    `0300…` numbers, type the message and choose the delay. Instead of pasting,
    you can **Import .vcf** — a contacts file exported from Phone / Google
    Contacts / WhatsApp. Names in the file are kept, duplicates are skipped.
-4. **Start bulk send** shows live progress; you can cancel, and copy/reload the
+4. Optional: **Attach image** (JPG / PNG / WEBP, max 16 MB). The same image goes
+   to every contact and the message becomes its caption.
+5. **Start bulk send** shows live progress; you can cancel, and copy/reload the
    numbers that failed.
 
 Personalisation:
@@ -405,7 +407,8 @@ Inbox:
 Limits and safety:
 
 - Max **500 contacts** per send, delay **3–60 s** (default 7 s, randomised),
-  message up to **4096** characters. Invalid numbers are reported, duplicates are
+  message up to **4096** characters, or **1024** characters when an image is
+  attached (WhatsApp's caption limit). Invalid numbers are reported, duplicates are
   removed.
 - One send runs at a time; progress survives a page reload and a server restart
   only keeps the final summary in memory.
@@ -430,7 +433,7 @@ Limits and safety:
 | GET | `/api/wa-qr/status` | WhatsApp Web session + recent send jobs (owner) |
 | POST | `/api/wa-qr/connect` | start the session, get a QR (owner) |
 | POST | `/api/wa-qr/logout` | unlink the WhatsApp device (owner) |
-| POST | `/api/wa-qr/bulk` | start a bulk send (owner): `{ numbers, message, default_country_code, delay_seconds }` |
+| POST | `/api/wa-qr/bulk` | start a bulk send (owner): `{ numbers, message, default_country_code, delay_seconds, media_url?, media_type? }` |
 | GET | `/api/wa-qr/bulk/:id` | send progress per contact (owner) |
 | POST | `/api/wa-qr/bulk/:id/cancel` | cancel a running send (owner) |
 | GET | `/api/conversations/:id` | thread |

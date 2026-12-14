@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api } from '../api';
+import { api, uploadFile } from '../api';
 import { contactsFromInput, parseVCard } from '../vcard';
 
 const PHASE_META = {
@@ -76,6 +76,8 @@ export default function WhatsAppBulk() {
 
   const [numbers, setNumbers] = useState('');
   const [message, setMessage] = useState('');
+  const [image, setImage] = useState(null);
+  const [imageBusy, setImageBusy] = useState(false);
   const [countryCode, setCountryCode] = useState('');
   const [delaySeconds, setDelaySeconds] = useState(7);
   const [starting, setStarting] = useState(false);
@@ -84,6 +86,7 @@ export default function WhatsAppBulk() {
   const [job, setJob] = useState(null);
   const jobIdRef = useRef(null);
   const fileInputRef = useRef(null);
+  const imageInputRef = useRef(null);
   const messageRef = useRef(null);
   const statusBusyRef = useRef(false);
 
@@ -212,6 +215,8 @@ export default function WhatsAppBulk() {
         message,
         default_country_code: countryCode.replace(/\D/g, ''),
         delay_seconds: Number(delaySeconds) || limits?.default_delay_seconds || 7,
+        media_url: image?.url,
+        media_type: image ? 'image' : undefined,
       });
       setJob(created);
       setJobId(created.id);
@@ -247,6 +252,10 @@ export default function WhatsAppBulk() {
   const phase = status?.phase || 'disconnected';
   const meta = PHASE_META[phase] || PHASE_META.disconnected;
   const jobRunning = job && (job.status === 'running' || job.status === 'cancelling');
+  const messageLimit = image
+    ? limits?.max_caption_chars || 1024
+    : limits?.max_message_chars || 4096;
+  const overLimit = message.length > messageLimit;
   const jobResults = job?.results || [];
   const done = job ? job.sent + job.failed : 0;
   const progress = job && job.total ? Math.round((done / job.total) * 100) : 0;
@@ -272,7 +281,9 @@ export default function WhatsAppBulk() {
 
   function insertNameToken() {
     const token = '{name}';
-    const limit = limits?.max_message_chars || 4096;
+    const limit = image
+      ? limits?.max_caption_chars || 1024
+      : limits?.max_message_chars || 4096;
     if (message.length + token.length > limit) {
       setErr(`Message limit ${limit} characters hai.`);
       return;
@@ -290,6 +301,38 @@ export default function WhatsAppBulk() {
       const caret = start + token.length;
       el.setSelectionRange(caret, caret);
     });
+  }
+
+  async function handleImageFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // allow picking the same file again
+    if (!file) return;
+
+    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowed.includes(file.type)) {
+      setErr('JPG, PNG ya WEBP image select karein.');
+      return;
+    }
+    if (file.size > 16 * 1024 * 1024) {
+      setErr('Image 16 MB se choti honi chahiye.');
+      return;
+    }
+
+    setImageBusy(true);
+    setErr('');
+    setNotice('');
+    try {
+      const saved = await uploadFile(file);
+      setImage({ url: saved.url, name: file.name, size: file.size });
+    } catch (err) {
+      setErr(err.message || 'Image upload nahi ho saki.');
+    } finally {
+      setImageBusy(false);
+    }
+  }
+
+  function removeImage() {
+    setImage(null);
   }
 
   async function handleVcfFile(e) {
@@ -516,7 +559,9 @@ export default function WhatsAppBulk() {
 
             <div>
               <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-600">Message</span>
+                <span className="text-xs font-semibold text-slate-600">
+                  {image ? 'Caption' : 'Message'}
+                </span>
                 <span className="flex items-center gap-2">
                   <button
                     type="button"
@@ -527,8 +572,10 @@ export default function WhatsAppBulk() {
                   >
                     + {'{name}'}
                   </button>
-                  <span className="text-xs font-normal text-slate-400">
-                    {message.length}/{limits?.max_message_chars || 4096}
+                  <span
+                    className={`text-xs font-normal ${overLimit ? 'font-semibold text-red-600' : 'text-slate-400'}`}
+                  >
+                    {message.length}/{messageLimit}
                   </span>
                 </span>
               </div>
@@ -538,7 +585,7 @@ export default function WhatsAppBulk() {
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 rows={5}
-                maxLength={limits?.max_message_chars || 4096}
+                maxLength={messageLimit}
                 placeholder={'Assalam o Alaikum {name}, …'}
                 disabled={jobRunning}
                 className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-lemon disabled:bg-slate-50"
@@ -547,6 +594,59 @@ export default function WhatsAppBulk() {
                 {'{name}'} likhein to har contact ke sath uska saved naam automatically aa jayega
                 (jaise .vcf se import hua naam). Naam na ho to token khali reh jata hai.
               </span>
+
+              <div className="mt-2 flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50/70 p-2.5">
+                {image ? (
+                  <img
+                    src={image.url}
+                    alt="Attachment preview"
+                    className="h-16 w-16 rounded-md border border-slate-200 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-16 w-16 items-center justify-center rounded-md border border-slate-200 bg-white text-[10px] font-semibold uppercase tracking-wide text-slate-300">
+                    Image
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold text-slate-700">
+                    {image ? image.name : 'Image attach karein (optional)'}
+                  </p>
+                  <p className="text-[10px] text-slate-400">
+                    {image
+                      ? `Har contact ko yahi image jayegi. Caption me {name} chalta hai (max ${
+                          limits?.max_caption_chars || 1024
+                        } characters).`
+                      : 'JPG / PNG / WEBP, max 16 MB. Image ke sath caption 1024 characters tak.'}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {image ? (
+                    <button
+                      type="button"
+                      onClick={removeImage}
+                      disabled={jobRunning}
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
+                    >
+                      Remove
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => imageInputRef.current?.click()}
+                    disabled={jobRunning || imageBusy}
+                    className="rounded-lg border border-brand bg-white px-2.5 py-1 text-xs font-semibold text-brand transition hover:bg-brand-soft disabled:opacity-50"
+                  >
+                    {imageBusy ? 'Uploading…' : image ? 'Change image' : 'Attach image'}
+                  </button>
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={handleImageFile}
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -557,7 +657,15 @@ export default function WhatsAppBulk() {
               </p>
               <button
                 type="submit"
-                disabled={!status?.connected || jobRunning || starting || !message.trim() || contactCount === 0}
+                disabled={
+                  !status?.connected ||
+                  jobRunning ||
+                  starting ||
+                  imageBusy ||
+                  overLimit ||
+                  (!message.trim() && !image) ||
+                  contactCount === 0
+                }
                 className="rounded-lg bg-gradient-to-br from-brand to-lemon px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {starting ? 'Starting…' : jobRunning ? 'Sending…' : 'Start bulk send'}
@@ -569,8 +677,17 @@ export default function WhatsAppBulk() {
         {job ? (
           <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-              <div>
-                <h2 className="text-sm font-bold text-slate-800">Send progress</h2>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-bold text-slate-800">Send progress</h2>
+                  {job.media_type === 'image' && job.media_url ? (
+                    <img
+                      src={job.media_url}
+                      alt="Attached image"
+                      className="h-7 w-7 rounded border border-slate-200 object-cover"
+                    />
+                  ) : null}
+                </div>
                 <p className="mt-0.5 text-xs text-slate-500">
                   {job.status === 'running'
                     ? 'Sending…'

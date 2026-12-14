@@ -31,6 +31,9 @@ const MIN_DELAY_MS = 3000;
 const MAX_DELAY_MS = 60000;
 const DEFAULT_DELAY_MS = 7000;
 const MAX_MESSAGE_CHARS = 4096;
+// WhatsApp limits media captions to 1024 characters.
+const MAX_CAPTION_CHARS = 1024;
+const BULK_IMAGE_MIMES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 
 let libPromise = null;
 function loadLib() {
@@ -589,25 +592,32 @@ function onMessagesUpsert(update) {
 // ------------------------------------------------------------- outbound replies
 // Used by the inbox reply endpoint (send.js) for whatsapp_qr conversations.
 
-async function attachmentContent(attachment, caption) {
-  const url = String(attachment?.url || '');
-  let buffer;
-  let mime;
-  let name;
-  if (url.startsWith('/uploads/')) {
-    const file = path.join(config.uploadDir, path.basename(url));
-    buffer = fs.readFileSync(file);
-    name = path.basename(file);
-    mime = MIME_BY_EXT[path.extname(file).toLowerCase()] || 'application/octet-stream';
-  } else if (/^https?:\/\//i.test(url)) {
-    const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
-    if (!res.ok) throw new Error(`Attachment download failed (${res.status})`);
-    buffer = Buffer.from(await res.arrayBuffer());
-    mime = (res.headers.get('content-type') || '').split(';')[0].trim() || 'application/octet-stream';
-    name = path.basename(new URL(url).pathname) || 'file';
-  } else {
-    return null;
+async function loadAttachmentBuffer(url) {
+  const value = String(url || '');
+  if (value.startsWith('/uploads/')) {
+    const file = path.join(config.uploadDir, path.basename(value));
+    return {
+      buffer: fs.readFileSync(file),
+      mime: MIME_BY_EXT[path.extname(file).toLowerCase()] || 'application/octet-stream',
+      name: path.basename(file),
+    };
   }
+  if (/^https?:\/\//i.test(value)) {
+    const res = await fetch(value, { signal: AbortSignal.timeout(60000) });
+    if (!res.ok) throw new Error(`Attachment download failed (${res.status})`);
+    return {
+      buffer: Buffer.from(await res.arrayBuffer()),
+      mime: (res.headers.get('content-type') || '').split(';')[0].trim() || 'application/octet-stream',
+      name: path.basename(new URL(value).pathname) || 'file',
+    };
+  }
+  return null;
+}
+
+async function attachmentContent(attachment, caption) {
+  const loaded = await loadAttachmentBuffer(attachment?.url);
+  if (!loaded) return null;
+  const { buffer, mime, name } = loaded;
 
   const kind = String(attachment.type || '').toLowerCase();
   if (kind === 'image') return { image: buffer, mimetype: mime, caption: caption || undefined };
@@ -710,6 +720,8 @@ function jobSummary(job) {
     failed: job.failed,
     pending: job.pending,
     message_preview: job.message_preview,
+    media_type: job.media_type || null,
+    media_url: job.media_url || null,
     delay_ms: job.delay_ms,
     created_at: job.created_at,
     started_at: job.started_at,
@@ -727,7 +739,73 @@ function pruneJobs() {
   }
 }
 
-function startBulk({ numbers, message, defaultCountryCode, delaySeconds } = {}) {
+// The file extension/content-type can lie (or a remote URL can return an HTML
+// error page). Check the usual image signatures before queueing 500 sends.
+function looksLikeImage(buffer, mime) {
+  if (!buffer || buffer.length < 12) return false;
+  if (mime === 'image/png') {
+    return buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+  }
+  if (mime === 'image/jpeg' || mime === 'image/jpg') {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (mime === 'image/webp') {
+    return buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+  }
+  return false;
+}
+
+// The bulk form uploads the image first (/api/upload), then passes its URL.
+// Only uploaded files or remote http(s) URLs are accepted, and the buffer is
+// validated to be a real image before the job starts.
+async function loadBulkImage(url, mediaType) {
+  const value = String(url || '').trim();
+  if (!value) return null;
+  const kind = String(mediaType || '').toLowerCase();
+  if (kind && kind !== 'image') {
+    const err = new Error('Only images can be attached to a bulk send');
+    err.status = 400;
+    throw err;
+  }
+  if (!value.startsWith('/uploads/') && !/^https?:\/\//i.test(value)) {
+    const err = new Error('Image must be an uploaded file');
+    err.status = 400;
+    throw err;
+  }
+
+  let loaded;
+  try {
+    loaded = await loadAttachmentBuffer(value);
+  } catch (e) {
+    const err = new Error(`Could not read the image: ${e.message}`);
+    err.status = 400;
+    throw err;
+  }
+  if (!loaded) {
+    const err = new Error('Could not read the image');
+    err.status = 400;
+    throw err;
+  }
+
+  const mime = String(loaded.mime || '').toLowerCase();
+  if (!BULK_IMAGE_MIMES.includes(mime)) {
+    const err = new Error('Use a JPG, PNG or WEBP image');
+    err.status = 400;
+    throw err;
+  }
+  if (!looksLikeImage(loaded.buffer, mime)) {
+    const err = new Error('That file is not a valid JPG, PNG or WEBP image');
+    err.status = 400;
+    throw err;
+  }
+  return {
+    buffer: loaded.buffer,
+    mimetype: mime === 'image/jpg' ? 'image/jpeg' : mime,
+    url: value,
+  };
+}
+
+async function startBulk({ numbers, message, defaultCountryCode, delaySeconds, mediaUrl, mediaType } = {}) {
   if (state.phase !== 'open' || !sock) {
     const error = 'WhatsApp is not connected. Scan the QR first.';
     const err = new Error(error);
@@ -742,13 +820,19 @@ function startBulk({ numbers, message, defaultCountryCode, delaySeconds } = {}) 
   }
 
   const text = String(message || '').trim();
-  if (!text) {
-    const err = new Error('Message is required');
+  const hasImage = Boolean(String(mediaUrl || '').trim());
+  if (!text && !hasImage) {
+    const err = new Error('Message or image is required');
     err.status = 400;
     throw err;
   }
-  if (text.length > MAX_MESSAGE_CHARS) {
-    const err = new Error(`Message is too long (max ${MAX_MESSAGE_CHARS} characters)`);
+  const maxChars = hasImage ? MAX_CAPTION_CHARS : MAX_MESSAGE_CHARS;
+  if (text.length > maxChars) {
+    const err = new Error(
+      hasImage
+        ? `Caption is too long for an image (max ${MAX_CAPTION_CHARS} characters)`
+        : `Message is too long (max ${MAX_MESSAGE_CHARS} characters)`
+    );
     err.status = 400;
     throw err;
   }
@@ -764,6 +848,10 @@ function startBulk({ numbers, message, defaultCountryCode, delaySeconds } = {}) 
     err.status = 400;
     throw err;
   }
+
+  // Read the image once; the same buffer is attached to every message (only
+  // the caption is personalised per contact).
+  const image = hasImage ? await loadBulkImage(mediaUrl, mediaType) : null;
 
   const delayMs = Math.min(
     MAX_DELAY_MS,
@@ -806,6 +894,8 @@ function startBulk({ numbers, message, defaultCountryCode, delaySeconds } = {}) 
     pending: results.length - invalid,
     results,
     message_preview: text.slice(0, 140),
+    media_type: image ? 'image' : null,
+    media_url: image ? image.url : null,
     delay_ms: delayMs,
     created_at: nowSec(),
     started_at: nowSec(),
@@ -833,7 +923,18 @@ function startBulk({ numbers, message, defaultCountryCode, delaySeconds } = {}) 
         const match = Array.isArray(found) ? found.find((entry) => entry && entry.exists) : null;
         if (!match) throw new Error('This number is not on WhatsApp');
         const jid = match.jid || `${item.number}@s.whatsapp.net`;
-        const sent = await sock.sendMessage(jid, { text: personalize(text, item.name) });
+        let caption = personalize(text, item.name);
+        if (image && caption.length > MAX_CAPTION_CHARS) {
+          caption = caption.slice(0, MAX_CAPTION_CHARS).trimEnd();
+        }
+        const content = image
+          ? {
+              image: image.buffer,
+              mimetype: image.mimetype,
+              ...(caption ? { caption } : {}),
+            }
+          : { text: caption };
+        const sent = await sock.sendMessage(jid, content);
         item.status = 'sent';
         item.message_id = sent?.key?.id || null;
         job.sent += 1;
@@ -897,6 +998,7 @@ module.exports = {
   splitNameAndNumber,
   personalize,
   sendText,
+  loadBulkImage,
   CHANNEL,
   hasSession,
   MIN_DELAY_MS,
@@ -904,4 +1006,5 @@ module.exports = {
   DEFAULT_DELAY_MS,
   MAX_CONTACTS,
   MAX_MESSAGE_CHARS,
+  MAX_CAPTION_CHARS,
 };
