@@ -8,6 +8,7 @@ import MyChats from './pages/MyChats.jsx';
 import Agents from './pages/Agents.jsx';
 import Channels from './pages/Channels.jsx';
 import KnowledgeBase from './pages/KnowledgeBase.jsx';
+import Reports from './pages/Reports.jsx';
 import About from './pages/About.jsx';
 
 function Protected({ children }) {
@@ -48,6 +49,7 @@ export default function App() {
         <Route path="/my-chats" element={<MyChats />} />
         <Route path="/agents" element={<StaffOnly><Agents /></StaffOnly>} />
         <Route path="/channels" element={<StaffOnly><Channels /></StaffOnly>} />
+        <Route path="/reports" element={<OwnerOnly><Reports /></OwnerOnly>} />
         <Route path="/knowledge-base" element={<OwnerOnly><KnowledgeBase /></OwnerOnly>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -1010,6 +1010,102 @@ function unreadTotal() {
   return Number(row.n) || 0;
 }
 
+// Owner report: how many new clients arrived on each channel, per day.
+// A client counts on the day of their FIRST inbound (customer) message. That is
+// more accurate than conversations.created_at for chats imported by "Old chats
+// sync" (those rows are inserted on the sync day but contain old messages).
+// Threads that do not have an inbound message yet fall back to created_at.
+function dailyClientReport({ days = 14, tzOffsetMinutes = 0 } = {}) {
+  const span = Math.min(Math.max(Math.trunc(Number(days)) || 14, 1), 90);
+  const offset = Math.min(Math.max(Math.trunc(Number(tzOffsetMinutes)) || 0, -840), 840);
+  const offsetSeconds = offset * 60;
+  // SQLite date() modifier for the viewer's timezone, e.g. '+300 minutes'.
+  const modifier = `${offset >= 0 ? '+' : '-'}${Math.abs(offset)} minutes`;
+  const nowSec = now();
+
+  // Calendar dates are built in the viewer's timezone. Shifting the epoch and
+  // formatting it with UTC getters avoids depending on the server's timezone.
+  const localNow = nowSec + offsetSeconds;
+  const todayStart = Math.floor(localNow / 86400) * 86400;
+  const firstDay = todayStart - (span - 1) * 86400;
+  const since = firstDay - offsetSeconds;
+
+  const firstInbound = `(SELECT MIN(m.created_at) FROM messages m
+      WHERE m.conversation_id = c.id AND m.direction = 'inbound' AND m.sender != 'note')`;
+  const arrivedAt = `COALESCE(${firstInbound}, c.created_at)`;
+
+  const rows = db.prepare(
+    `SELECT c.channel AS channel,
+            date(${arrivedAt}, 'unixepoch', ?) AS day,
+            COUNT(*) AS clients
+       FROM conversations c
+      WHERE c.deleted_at IS NULL
+        AND ${arrivedAt} >= ?
+      GROUP BY c.channel, day`
+  ).all(modifier, since);
+
+  const dates = [];
+  for (let i = 0; i < span; i += 1) {
+    dates.push(new Date((firstDay + i * 86400) * 1000).toISOString().slice(0, 10));
+  }
+
+  // Keep the four known channels first (even with zero clients) so the table
+  // stays stable; append any unexpected channel keys afterwards.
+  const keys = ['facebook', 'instagram', 'whatsapp', 'telegram'];
+  for (const row of rows) {
+    if (row.channel && !keys.includes(row.channel)) keys.push(row.channel);
+  }
+
+  const counts = new Map();
+  for (const row of rows) {
+    if (!row.channel || !row.day) continue;
+    if (!counts.has(row.channel)) counts.set(row.channel, new Map());
+    counts.get(row.channel).set(row.day, Number(row.clients) || 0);
+  }
+
+  const daily = dates.map((day) => {
+    const byChannel = {};
+    let total = 0;
+    for (const key of keys) {
+      const value = counts.get(key)?.get(day) || 0;
+      byChannel[key] = value;
+      total += value;
+    }
+    return { day, by_channel: byChannel, total };
+  });
+
+  const todayKey = dates[dates.length - 1];
+  const channels = keys.map((key) => {
+    let total = 0;
+    for (const day of dates) total += counts.get(key)?.get(day) || 0;
+    return {
+      channel: key,
+      total,
+      today: counts.get(key)?.get(todayKey) || 0,
+    };
+  });
+
+  const total = channels.reduce((sum, channel) => sum + channel.total, 0);
+  const today = channels.reduce((sum, channel) => sum + channel.today, 0);
+  const top = channels.reduce(
+    (best, channel) => (channel.total > (best ? best.total : 0) ? channel : best),
+    null
+  );
+
+  return {
+    generated_at: nowSec,
+    days: span,
+    from: dates[0],
+    to: todayKey,
+    timezone_offset_minutes: offset,
+    channels,
+    daily,
+    total,
+    today,
+    top_channel: top && top.total ? top.channel : null,
+  };
+}
+
 function getConversation(id) {
   return mapConversation(db.prepare(
     `SELECT ${CONVERSATION_FIELDS}
@@ -1832,6 +1928,7 @@ module.exports = {
   listConversations,
   assignmentCounts,
   unreadTotal,
+  dailyClientReport,
   getConversation,
   setConversationStatus,
   setConversationAgent,

@@ -750,6 +750,59 @@ router.get('/conversations/unread-total', requireAuth, (req, res) => {
   res.json({ unread: db.unreadTotal() });
 });
 
+// Owner-only daily client report: new clients per channel per day. The client
+// sends its UTC offset so "today" and the day columns follow its local calendar.
+const REPORT_CHANNEL_LABELS = {
+  facebook: 'Facebook',
+  instagram: 'Instagram',
+  whatsapp: 'WhatsApp',
+  telegram: 'Telegram',
+};
+
+function csvCell(value) {
+  const text = String(value ?? '');
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function dailyClientsCsv(report) {
+  const label = (key) => REPORT_CHANNEL_LABELS[key] || key;
+  const header = ['Date', ...report.channels.map((channel) => label(channel.channel)), 'Total'];
+  const lines = [header.map(csvCell).join(',')];
+  for (const row of report.daily) {
+    lines.push(
+      [
+        row.day,
+        ...report.channels.map((channel) => row.by_channel[channel.channel] || 0),
+        row.total,
+      ]
+        .map(csvCell)
+        .join(',')
+    );
+  }
+  lines.push(
+    ['Total', ...report.channels.map((channel) => channel.total), report.total]
+      .map(csvCell)
+      .join(',')
+  );
+  return `${lines.join('\n')}\n`;
+}
+
+router.get('/reports/daily-clients', requireAuth, requireOwner, (req, res) => {
+  const report = db.dailyClientReport({
+    days: req.query.days,
+    tzOffsetMinutes: req.query.tz_offset,
+  });
+  if (String(req.query.format || '').toLowerCase() === 'csv') {
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="daily-clients-${report.from}-to-${report.to}.csv"`
+    );
+    return res.send(dailyClientsCsv(report));
+  }
+  res.json({ report });
+});
+
 router.get('/conversations/:id', requireAuth, (req, res) => {
   const conversation = db.getConversation(req.params.id);
   if (!conversation) return res.status(404).json({ error: 'Conversation not found' });

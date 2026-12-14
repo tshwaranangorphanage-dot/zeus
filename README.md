@@ -353,6 +353,21 @@ There are three roles — **owner** > **admin** > **agent**:
 - Each agent gets their own login. Assign conversations, set the status to
   Open/Pending/Resolved, and the unread count is separate for each channel.
 
+## Owner daily client report
+
+**Daily Report** in the menu (owner only) is a summary of how many new clients
+arrived on each channel every day.
+
+- A client is counted on the day of their **first customer message** (not the
+  day the row was created), so chats imported with "Old chats sync" land on the
+  correct day.
+- Per channel (Facebook / Instagram / WhatsApp / Telegram), plus daily totals,
+  today's count, range total, daily average and the top channel.
+- Range: last **7 / 14 / 30 / 90 days**, using the viewer's timezone.
+- **Export CSV** downloads the same table.
+- Deleted chats are excluded. Admins and agents cannot open the page or call
+  the API.
+
 ## API (short)
 
 | Method | Endpoint | Task |
@@ -362,6 +377,7 @@ There are three roles — **owner** > **admin** > **agent**:
 | GET | `/webhook?hub.verify_token=…` | Meta subscription verification |
 | POST | `/api/auth/login` | agent login → JWT |
 | GET | `/api/conversations?channel=&status=` | inbox list |
+| GET | `/api/reports/daily-clients?days=14&tz_offset=300&format=csv` | daily new clients per channel (owner) |
 | GET | `/api/conversations/:id` | thread |
 | POST | `/api/conversations/:id/reply` | send a reply |
 | POST | `/api/conversations/:id/status` | change status |

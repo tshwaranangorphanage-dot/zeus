@@ -94,6 +94,12 @@ export const api = {
   },
   assignmentCounts: () => request('/conversations/assignment-counts'),
   unreadTotal: () => request('/conversations/unread-total'),
+  dailyClientReport: (params = {}) => {
+    const qs = new URLSearchParams();
+    qs.set('days', String(params.days || 14));
+    qs.set('tz_offset', String(params.tzOffset ?? -new Date().getTimezoneOffset()));
+    return request(`/reports/daily-clients?${qs.toString()}`);
+  },
   conversation: (id) => request(`/conversations/${id}`),
   reply: (id, payload) => request(`/conversations/${id}/reply`, { method: 'POST', body: payload }),
   editMessage: (id, messageId, body) =>
@@ -153,6 +159,34 @@ export const api = {
   saveAiSettings: (payload) => request('/ai/settings', { method: 'PUT', body: payload }),
   testAi: (message) => request('/ai/test', { method: 'POST', body: { message } }),
 };
+
+// Download the owner's daily client report as a CSV file.
+export async function downloadDailyClientsCsv({ days = 14, tzOffset } = {}) {
+  const qs = new URLSearchParams();
+  qs.set('days', String(days));
+  qs.set('tz_offset', String(tzOffset ?? -new Date().getTimezoneOffset()));
+  qs.set('format', 'csv');
+  const token = getToken();
+  const res = await fetch(`/api/reports/daily-clients?${qs.toString()}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || `Export failed with ${res.status}`);
+  }
+  const blob = await res.blob();
+  const disposition = res.headers.get('content-disposition') || '';
+  const match = disposition.match(/filename="?([^";]+)"?/i);
+  const filename = match ? match[1] : 'daily-clients.csv';
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 // Download an authenticated FAQ export as a file (JSON or CSV).
 export async function downloadFaqExport(format = 'json') {

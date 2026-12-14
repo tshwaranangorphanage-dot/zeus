@@ -144,9 +144,14 @@ export default function Layout() {
                       Inbox
                     </MenuLink>
                     {user.role === 'owner' ? (
-                      <MenuLink to="/knowledge-base" onPick={() => setMenuOpen(false)}>
-                        AI Knowledge Base
-                      </MenuLink>
+                      <>
+                        <MenuLink to="/reports" onPick={() => setMenuOpen(false)}>
+                          Daily Report
+                        </MenuLink>
+                        <MenuLink to="/knowledge-base" onPick={() => setMenuOpen(false)}>
+                          AI Knowledge Base
+                        </MenuLink>
+                      </>
                     ) : null}
                     <MenuLink to="/channels" onPick={() => setMenuOpen(false)}>
                       Channels
