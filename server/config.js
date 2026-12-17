@@ -54,8 +54,8 @@ const config = {
   adminName: process.env.ADMIN_NAME || 'Admin',
 
   // Owner is the top-level account - only owner can create/promote/demote admins.
-  ownerEmail: process.env.OWNER_EMAIL || 'owner@zeus.com',
-  ownerPassword: process.env.OWNER_PASSWORD || 'Zeus-9115',
+  ownerEmail: process.env.OWNER_EMAIL || 'Mazi@zeus.com',
+  ownerPassword: process.env.OWNER_PASSWORD || '123456',
   ownerName: process.env.OWNER_NAME || 'ZEUS Owner',
 
   dbFile: process.env.DB_FILE

@@ -35,7 +35,7 @@ npm start                   # http://localhost:4000
 ```
 
 Login:
-- Owner: `owner@zeus.com` / `Zeus-9115` (created automatically on first run)
+- Owner: `Mazi@zeus.com` / `123456` (created automatically on first run)
 - Admin: set via `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env` (default: `admin@zeus.local` / `ChangeMe-Admin-123`)
 
 > In production, change both passwords in `.env` (`OWNER_PASSWORD`, `ADMIN_PASSWORD`) and restart the server.
