@@ -96,14 +96,26 @@ function referralFromMessagingEvent(event) {
 function looksLikeProfilePicUrl(url) {
   const value = String(url || '');
   if (!value) return false;
+  // Real Instagram/Facebook DM attachments are often served from lookaside
+  // (e.g. /ig_messaging_cdn/?asset_id=...). Never filter those out.
+  if (/\/ig_messaging_cdn\//i.test(value) || /\/messaging_cdn\//i.test(value) || /[?&]asset_id=/i.test(value)) {
+    return false;
+  }
   // Note: we do not filter on `_nc_cat` alone - it also appears in real
-  // images. A profile pic is identified by `stp=cp0_dst-jpg` (crop) or the
-  // lookaside host.
+  // images. A profile pic is identified by `stp=cp0_dst-jpg` (crop) or a
+  // platform lookaside profile-pic URL.
   return (
     /stp=cp0_dst-jpg/i.test(value) ||
     /platform-lookaside\.fbsbx\.com/i.test(value) ||
-    /lookaside\.fbsbx\.com/i.test(value)
+    (/lookaside\.fbsbx\.com/i.test(value) && !/[?&]asset_id=/i.test(value))
   );
+}
+
+function reactionBody(reaction) {
+  const emoji = String((reaction && (reaction.emoji || reaction.reaction)) || '').trim() || '??';
+  const action = String((reaction && reaction.action) || 'react').toLowerCase();
+  if (action === 'unreact') return `Removed reaction ${emoji}`;
+  return `Reacted ${emoji}`;
 }
 
 const MEDIA_ATTACHMENT_TYPES = new Set(['image', 'video', 'audio', 'file', 'sticker']);
@@ -125,6 +137,45 @@ function realMessagingAttachments(msg) {
 async function ingestMessaging(object, event, accountId) {
   const msg = event.message || event.postback || {};
   if (msg.is_echo) return; // outbound copy - ignore
+
+  // Instagram/Facebook reactions can arrive as a separate messaging event.
+  // Store them as visible timeline items instead of dropping them.
+  const reaction = event.reaction;
+  if (reaction && (reaction.emoji || reaction.reaction || reaction.action)) {
+    const channel = object === 'instagram' ? 'instagram' : 'facebook';
+    const extId = (event.sender && event.sender.id) || null;
+    if (!extId) return;
+    const connection = db.findConnectionForChannel(channel, accountId);
+    let info = { name: extId, photo: null };
+    try { info = await resolveContact(channel, extId, connection && connection.id); } catch {}
+    const conversation = db.findOrCreateConversation({
+      channel,
+      externalId: extId,
+      contactName: info.name,
+      photo: info.photo,
+      connectionId: connection && connection.id,
+    });
+    db.incrementUnread(conversation.id, false);
+    db.reopenIfResolved(conversation.id);
+    let replyToId = null;
+    if (reaction.mid) {
+      const quoted = db.findMessageByMetaId(reaction.mid, conversation.id);
+      if (quoted) replyToId = quoted.id;
+    }
+    const record = db.addMessage({
+      conversationId: conversation.id,
+      direction: 'inbound',
+      body: reactionBody(reaction),
+      type: 'reaction',
+      metaId: reaction.mid ? String(reaction.mid) + ':reaction:' + String(reaction.action || 'react') : null,
+      sender: 'customer',
+      replyToId,
+    });
+    const full = db.getConversation(conversation.id);
+    broadcast('message', { conversation: full, message: record });
+    console.log(`[webhook] ${channel} <- from ${info.name}: ${record.body}`);
+    return;
+  }
 
   const channel = object === 'instagram' ? 'instagram' : 'facebook';
 
