@@ -94,12 +94,12 @@ export default function Layout() {
         <div className="flex min-w-0 items-center gap-2.5">
           <img
             src="/wolf-logo.png"
-            alt="Boss Lucy"
+            alt="ZEUS"
             className="h-9 w-9 shrink-0 rounded-lg object-contain"
           />
           <div className="min-w-0">
             <p className="truncate bg-gradient-to-br from-brand to-lemon bg-clip-text text-base font-bold leading-tight text-transparent">
-              Boss Lucy
+              ZEUS
             </p>
             <p className="truncate text-[11px] leading-tight text-slate-400">
               {user.name} · <span className="uppercase">{user.role}</span>

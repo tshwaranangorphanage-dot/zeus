@@ -445,8 +445,8 @@ async function callOpenAiCompatible(provider, system, user, model, apiKey) {
   const headers = { 'Content-Type': 'application/json' };
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
   if (provider === 'openrouter') {
-    headers['HTTP-Referer'] = process.env.PUBLIC_URL || 'https://boss-lucy.local';
-    headers['X-Title'] = 'Boss Lucy AI Receptionist';
+    headers['HTTP-Referer'] = process.env.PUBLIC_URL || 'https://zeus.local';
+    headers['X-Title'] = 'ZEUS AI Receptionist';
   }
   const response = await fetch(endpoints[provider], {
     method: 'POST',

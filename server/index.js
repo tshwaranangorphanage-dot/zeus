@@ -204,7 +204,7 @@ async function main() {
   }
 
   app.listen(config.port, () => {
-    console.log(`[server] Boss Lucy inbox running on http://localhost:${config.port}`);
+    console.log(`[server] ZEUS inbox running on http://localhost:${config.port}`);
     console.log(`[server] Webhook URL:   http://<your-public-host>/webhook`);
     printStatus();
   });

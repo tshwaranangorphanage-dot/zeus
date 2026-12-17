@@ -14,7 +14,7 @@ loadEnv();
 
 const config = {
   port: parseInt(process.env.PORT || '4000', 10),
-  verifyToken: process.env.VERIFY_TOKEN || 'boss_lucy_verify_token',
+  verifyToken: process.env.VERIFY_TOKEN || 'zeus_verify_token',
   appId: process.env.APP_ID || process.env.META_APP_ID || '',
   appSecret: process.env.APP_SECRET || '',
 
@@ -49,20 +49,20 @@ const config = {
   jwtSecret: process.env.JWT_SECRET || 'please_change_in_production',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
 
-  adminEmail: process.env.ADMIN_EMAIL || 'admin@bosslucy.local',
+  adminEmail: process.env.ADMIN_EMAIL || 'admin@zeus.local',
   adminPassword: process.env.ADMIN_PASSWORD || 'ChangeMe-Admin-123',
   adminName: process.env.ADMIN_NAME || 'Admin',
 
   // Owner is the top-level account - only owner can create/promote/demote admins.
-  ownerEmail: process.env.OWNER_EMAIL || 'Lucy@zeus.com',
+  ownerEmail: process.env.OWNER_EMAIL || 'owner@zeus.com',
   ownerPassword: process.env.OWNER_PASSWORD || 'Zeus-9115',
-  ownerName: process.env.OWNER_NAME || 'Boss Lucy',
+  ownerName: process.env.OWNER_NAME || 'ZEUS Owner',
 
   dbFile: process.env.DB_FILE
     ? (path.isAbsolute(process.env.DB_FILE)
         ? process.env.DB_FILE
         : path.resolve(__dirname, '..', process.env.DB_FILE))
-    : path.join(__dirname, '..', 'data', 'boss-lucy.db'),
+    : path.join(__dirname, '..', 'data', 'zeus.db'),
 
   backupDir: process.env.BACKUP_DIR
     ? (path.isAbsolute(process.env.BACKUP_DIR)

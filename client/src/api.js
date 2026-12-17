@@ -1,5 +1,5 @@
-const TOKEN_KEY = 'boss_lucy_token';
-const AGENT_KEY = 'boss_lucy_agent';
+const TOKEN_KEY = 'zeus_token';
+const AGENT_KEY = 'zeus_agent';
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY) || null;
 export const getAgent = () => {

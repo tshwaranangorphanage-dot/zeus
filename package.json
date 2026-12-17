@@ -1,8 +1,8 @@
 {
-  "name": "boss-lucy-inbox",
+  "name": "zeus-inbox",
   "private": true,
   "version": "1.0.0",
-  "description": "Unified agent inbox for Facebook Messenger, Instagram DM, WhatsApp, and Telegram",
+  "description": "ZEUS - Unified agent inbox for Facebook Messenger, Instagram DM, WhatsApp, and Telegram",
   "workspaces": [
     "server",
     "client"

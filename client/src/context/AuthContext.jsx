@@ -70,7 +70,7 @@ export function AuthProvider({ children }) {
 
 function getSessionToken() {
   try {
-    return localStorage.getItem('boss_lucy_token');
+    return localStorage.getItem('zeus_token');
   } catch {
     return null;
   }

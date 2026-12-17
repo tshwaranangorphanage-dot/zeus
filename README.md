@@ -1,4 +1,4 @@
-# Boss Lucy — Facebook Messenger + Instagram + WhatsApp + Telegram in one inbox
+# ZEUS — Facebook Messenger + Instagram + WhatsApp + Telegram in one inbox
 
 One dashboard where Facebook Page, Instagram DM, WhatsApp, and Telegram messages arrive, and your agents reply from one place. Facebook, Instagram, and WhatsApp use Meta (one Meta app + webhook URL), while Telegram uses its own bot token + webhook.
 
@@ -35,8 +35,8 @@ npm start                   # http://localhost:4000
 ```
 
 Login:
-- Owner: `Lucy@zeus.com` / `Zeus-9115` (created automatically on first run)
-- Admin: set via `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env` (default: `admin@bosslucy.local` / `ChangeMe-Admin-123`)
+- Owner: `owner@zeus.com` / `Zeus-9115` (created automatically on first run)
+- Admin: set via `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env` (default: `admin@zeus.local` / `ChangeMe-Admin-123`)
 
 > In production, change both passwords in `.env` (`OWNER_PASSWORD`, `ADMIN_PASSWORD`) and restart the server.
 
@@ -466,11 +466,11 @@ Limits and safety:
 ## Database backup
 
 - On every **server start**, a consistent copy of SQLite is created in the
-  `data/backups/` folder: `boss-lucy-YYYYMMDD-HHmmss.db` (including WAL data,
+  `data/backups/` folder: `zeus-YYYYMMDD-HHmmss.db` (including WAL data,
   via `VACUUM INTO` — so the backup is valid even while the database is in use)
 - Keeps only the **last 10** backups (change with `BACKUP_KEEP`); older ones are
   deleted automatically
-- To recover a backup, just put the old file back at `data/boss-lucy.db` (with
+- To recover a backup, just put the old file back at `data/zeus.db` (with
   the server stopped) or open it directly to view the data.
 - From `.env`:
   ```
@@ -486,7 +486,7 @@ Now the DB is snapshotted to Cloudflare R2 automatically and restored on server
 start:
 
 - Whenever the DB changes (message, reply, edit, connection change), a
-  consistent snapshot is written to `r2://<bucket>/db/boss-lucy.db` within ~10s
+  consistent snapshot is written to `r2://<bucket>/db/zeus.db` within ~10s
 - On server start, if the local DB is absent, that snapshot is restored —
   **so agent IDs and chats survive deploys**
 - R2 uses the same bucket that is configured for uploads
@@ -496,7 +496,7 @@ start:
 - Env knobs:
   ```
   DB_SNAPSHOT_MS=10000          # check interval
-  DB_SNAPSHOT_KEY=db/boss-lucy.db
+  DB_SNAPSHOT_KEY=db/zeus.db
   DB_SNAPSHOT=false             # disable snapshots
   DB_RESTORE_FROM_R2=false      # disable restore on boot
   DB_RESTORE_ALWAYS=true        # overwrite from R2 even if a local DB exists

@@ -9,7 +9,7 @@
 // Env knobs:
 //   DB_SNAPSHOT=false            -> completely disabled
 //   DB_SNAPSHOT_MS=10000         -> check interval (upload only when the DB changed)
-//   DB_SNAPSHOT_KEY=db/boss-lucy.db
+//   DB_SNAPSHOT_KEY=db/zeus.db
 //   DB_RESTORE_FROM_R2=false     -> disable restore at boot
 //   DB_RESTORE_ALWAYS=true       -> overwrite even when a local DB exists
 
@@ -19,7 +19,7 @@ const { GetObjectCommand, PutObjectCommand } = require('@aws-sdk/client-s3');
 const config = require('../config');
 const { isR2Configured, getR2Client } = require('../lib/r2');
 
-const KEY = (process.env.DB_SNAPSHOT_KEY || 'db/boss-lucy.db').trim();
+const KEY = (process.env.DB_SNAPSHOT_KEY || 'db/zeus.db').trim();
 // On the Render free tier, VACUUM INTO + R2 upload is expensive. Check every
 // 30s instead of 10s, with at least a 30s gap between snapshots - this keeps
 // the server from repeatedly blocking during live chats.

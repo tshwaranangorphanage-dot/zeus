@@ -3,16 +3,16 @@ const path = require('node:path');
 const config = require('../config');
 const { db } = require('../db');
 
-const FILE_PATTERN = /^boss-lucy-\d{8}-\d{6}\.db$/;
+const FILE_PATTERN = /^zeus-\d{8}-\d{6}\.db$/;
 
 function ensureBackupDir() {
   fs.mkdirSync(config.backupDir, { recursive: true });
 }
 
-// Timestamped name, e.g. boss-lucy-20261003-105512.db
+// Timestamped name, e.g. zeus-20261003-105512.db
 function backupFileName(date = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
-  return `boss-lucy-${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}-${p(
+  return `zeus-${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}-${p(
     date.getHours()
   )}${p(date.getMinutes())}${p(date.getSeconds())}.db`;
 }

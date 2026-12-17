@@ -9,12 +9,12 @@ const copy = {
     navAbout: 'About',
     openDashboard: 'Open Dashboard',
     login: 'Login',
-    badge: 'About Boss Lucy',
+    badge: 'About ZEUS',
     title: 'One smart inbox for all your customer conversations.',
     intro1:
-      'Boss Lucy is a unified customer support and messaging platform designed to help businesses manage conversations from multiple channels in one place. Instead of switching between Facebook, Instagram, WhatsApp, and Telegram, your team can handle every customer message from a single, organized dashboard.',
+      'ZEUS is a unified customer support and messaging platform designed to help businesses manage conversations from multiple channels in one place. Instead of switching between Facebook, Instagram, WhatsApp, and Telegram, your team can handle every customer message from a single, organized dashboard.',
     intro2:
-      'Built for speed, clarity, and teamwork, Boss Lucy helps businesses respond faster, stay organized, and deliver a better customer experience.',
+      'Built for speed, clarity, and teamwork, ZEUS helps businesses respond faster, stay organized, and deliver a better customer experience.',
     channelsTitle: 'Channels We Support',
     channelsDesc: 'Connect your communication channels and manage them together with one consistent workflow.',
     channels: [
@@ -23,7 +23,7 @@ const copy = {
       { icon: '🟢', name: 'WhatsApp', desc: 'Handle WhatsApp Business conversations with your team workflow.' },
       { icon: '✈️', name: 'Telegram', desc: 'Connect Telegram bots and respond to customers in one place.' },
     ],
-    featuresTitle: 'What Boss Lucy Can Do',
+    featuresTitle: 'What ZEUS Can Do',
     featuresDesc: 'Everything your team needs to manage customer conversations professionally, from first message to resolution.',
     features: [
       { title: 'Unified Omnichannel Inbox', desc: 'All customer conversations from connected channels appear in one dashboard, so your team does not need to switch between apps.' },
@@ -38,20 +38,20 @@ const copy = {
       { title: 'Reliable Workflow Visibility', desc: 'Unread counts, assignment indicators, blocked-contact visibility, and conversation history help teams manage support efficiently.' },
     ],
     teamTitle: 'Built for Teams',
-    teamDesc: 'Boss Lucy supports structured team access so owners, admins, and agents can work with the right permissions.',
+    teamDesc: 'ZEUS supports structured team access so owners, admins, and agents can work with the right permissions.',
     roles: [
       { role: 'Owner', points: ['Full access to inbox, channels, agents, and settings.', 'Can manage admins, agents, and connected channels.', 'Can review deleted message audit details and manage chats.'] },
       { role: 'Admin', points: ['Can manage inbox operations, assignments, and team workflow.', 'Can handle channels and support operations based on permissions.', 'Can delete messages when needed for moderation and cleanup.'] },
       { role: 'Agent', points: ['Can focus on assigned customer conversations.', 'Can reply, use internal collaboration tools, and resolve chats.', 'Gets a simplified workspace for daily support work.'] },
     ],
-    whyTitle: 'Why Businesses Use Boss Lucy',
+    whyTitle: 'Why Businesses Use ZEUS',
     whyPoints: ['Faster customer responses', 'One dashboard for all channels', 'Better team collaboration', 'Organized and professional support'],
-    whyDesc: 'Boss Lucy gives your business a simple, powerful way to manage customer communication — so you can focus on growth while your team delivers excellent support.',
+    whyDesc: 'ZEUS gives your business a simple, powerful way to manage customer communication — so you can focus on growth while your team delivers excellent support.',
     supportTitle: '24/7 Support',
     supportDesc: 'Need help or want to get started? Contact us directly on Telegram.',
     supportBtn: 'Contact on Telegram',
     cta: 'Go to Dashboard',
-    ctaLogin: 'Login to Boss Lucy',
+    ctaLogin: 'Login to ZEUS',
     footer: 'Unified inbox for Facebook, Instagram, WhatsApp & Telegram.',
   },
   zh: {
@@ -59,12 +59,12 @@ const copy = {
     navAbout: '关于',
     openDashboard: '打开仪表盘',
     login: '登录',
-    badge: '关于 Boss Lucy',
+    badge: '关于 ZEUS',
     title: '一个智能收件箱，管理所有客户对话。',
     intro1:
-      'Boss Lucy 是一个统一的客户支持与消息管理平台，帮助企业在一个地方管理来自多个渠道的客户对话。无需在 Facebook、Instagram、WhatsApp 和 Telegram 之间切换，您的团队可以在一个井然有序的仪表盘中处理所有客户消息。',
+      'ZEUS 是一个统一的客户支持与消息管理平台，帮助企业在一个地方管理来自多个渠道的客户对话。无需在 Facebook、Instagram、WhatsApp 和 Telegram 之间切换，您的团队可以在一个井然有序的仪表盘中处理所有客户消息。',
     intro2:
-      'Boss Lucy 专为速度、清晰度和团队协作而打造，帮助企业更快响应、保持高效组织，并提供更好的客户体验。',
+      'ZEUS 专为速度、清晰度和团队协作而打造，帮助企业更快响应、保持高效组织，并提供更好的客户体验。',
     channelsTitle: '支持的渠道',
     channelsDesc: '连接您的沟通渠道，并通过一致的工作流程统一管理。',
     channels: [
@@ -73,7 +73,7 @@ const copy = {
       { icon: '🟢', name: 'WhatsApp', desc: '通过团队工作流程高效处理 WhatsApp Business 对话。' },
       { icon: '✈️', name: 'Telegram', desc: '连接 Telegram 机器人，在一个平台回复客户。' },
     ],
-    featuresTitle: 'Boss Lucy 能做什么',
+    featuresTitle: 'ZEUS 能做什么',
     featuresDesc: '从第一条消息到问题解决，您的团队所需的一切专业客户对话管理功能。',
     features: [
       { title: '统一全渠道收件箱', desc: '所有已连接渠道的客户对话都显示在一个仪表盘中，团队无需在多个应用之间切换。' },
@@ -88,20 +88,20 @@ const copy = {
       { title: '可靠的工作流程可见性', desc: '未读计数、分配标识、被封锁联系人提示和对话历史帮助团队高效管理支持工作。' },
     ],
     teamTitle: '为团队而生',
-    teamDesc: 'Boss Lucy 支持结构化的团队访问权限，让所有者、管理员和客服人员以合适的权限协作。',
+    teamDesc: 'ZEUS 支持结构化的团队访问权限，让所有者、管理员和客服人员以合适的权限协作。',
     roles: [
       { role: '所有者', points: ['完全访问收件箱、渠道、客服人员和设置。', '可以管理管理员、客服人员和已连接渠道。', '可以查看已删除消息的审计详情并管理聊天。'] },
       { role: '管理员', points: ['可以管理收件箱运营、分配和团队工作流程。', '可以根据权限处理渠道和支持运营。', '在需要审核和清理时可以删除消息。'] },
       { role: '客服人员', points: ['可以专注于分配给自己的客户对话。', '可以回复、使用内部协作工具并解决聊天。', '获得简洁的日常支持工作空间。'] },
     ],
-    whyTitle: '企业为什么选择 Boss Lucy',
+    whyTitle: '企业为什么选择 ZEUS',
     whyPoints: ['更快的客户响应', '一个仪表盘管理所有渠道', '更好的团队协作', '专业且有条理的客户支持'],
-    whyDesc: 'Boss Lucy 为您的企业提供简单而强大的客户沟通管理方式——让您专注于业务增长，同时团队提供卓越的客户支持。',
+    whyDesc: 'ZEUS 为您的企业提供简单而强大的客户沟通管理方式——让您专注于业务增长，同时团队提供卓越的客户支持。',
     supportTitle: '24/7 支持',
     supportDesc: '需要帮助或想开始使用？请直接在 Telegram 上联系我们。',
     supportBtn: '在 Telegram 联系',
     cta: '前往仪表盘',
-    ctaLogin: '登录 Boss Lucy',
+    ctaLogin: '登录 ZEUS',
     footer: 'Facebook、Instagram、WhatsApp 和 Telegram 的统一收件箱。',
   },
 };
@@ -117,8 +117,8 @@ export default function About() {
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <Link to="/" className="flex items-center gap-3">
-            <img src="/wolf-logo.png" alt="Boss Lucy" className="h-11 w-11 rounded-xl object-contain shadow-md shadow-slate-300" />
-            <span className="bg-gradient-to-br from-brand to-lemon bg-clip-text text-lg font-bold text-transparent">Boss Lucy</span>
+            <img src="/wolf-logo.png" alt="ZEUS" className="h-11 w-11 rounded-xl object-contain shadow-md shadow-slate-300" />
+            <span className="bg-gradient-to-br from-brand to-lemon bg-clip-text text-lg font-bold text-transparent">ZEUS</span>
           </Link>
           <div className="flex items-center gap-2">
             <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-semibold">
@@ -212,8 +212,8 @@ export default function About() {
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-6 sm:flex-row">
           <div className="flex items-center gap-2">
-            <img src="/wolf-logo.png" alt="Boss Lucy" className="h-8 w-8 rounded-lg object-contain" />
-            <span className="text-sm font-semibold text-slate-600">Boss Lucy</span>
+            <img src="/wolf-logo.png" alt="ZEUS" className="h-8 w-8 rounded-lg object-contain" />
+            <span className="text-sm font-semibold text-slate-600">ZEUS</span>
           </div>
           <p className="text-xs text-slate-400">{t.footer}</p>
         </div>

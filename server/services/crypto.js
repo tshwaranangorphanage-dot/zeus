@@ -7,7 +7,7 @@ const config = require('../config');
 // so it must be kept stable in production).
 const KEY = crypto
   .createHash('sha256')
-  .update(config.jwtSecret || 'boss-lucy')
+  .update(config.jwtSecret || 'zeus')
   .digest();
 
 const VERSION = 'v1';

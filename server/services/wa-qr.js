@@ -221,7 +221,7 @@ async function connect() {
       logger,
       version,
       printQRInTerminal: false,
-      browser: Browsers.ubuntu('Boss Lucy'),
+      browser: Browsers.ubuntu('ZEUS'),
       markOnlineOnConnect: false,
       syncFullHistory: false,
       generateHighQualityLinkPreview: false,
