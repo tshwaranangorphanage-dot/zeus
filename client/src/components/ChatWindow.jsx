@@ -39,6 +39,11 @@ function MediaVideo({ src, className }) {
 
 function isProfilePicUrl(url) {
   const value = String(url || '');
+  if (!value) return false;
+  // Real IG/FB DM attachments are served from lookaside CDN (ig_messaging_cdn / asset_id).
+  if (/\/ig_messaging_cdn\//i.test(value) || /\/messaging_cdn\//i.test(value) || /[?&]asset_id=/i.test(value)) {
+    return false;
+  }
   return /stp=cp0_dst-jpg/i.test(value) || /platform-lookaside\.fbsbx\.com/i.test(value) || /lookaside\.fbsbx\.com/i.test(value);
 }
 
