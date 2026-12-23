@@ -57,10 +57,23 @@ async function verifyToken(channel, creds) {
 
   const node = creds.accountId || 'me';
   try {
-    const res = await fetch(
-      `${graphUrl(host, node)}?fields=id,name,username&access_token=${encodeURIComponent(creds.token)}`
-    );
-    const data = await res.json();
+    const fetchNode = async (fields) => {
+      const res = await fetch(
+        `${graphUrl(host, node)}?fields=${encodeURIComponent(fields)}&access_token=${encodeURIComponent(creds.token)}`
+      );
+      return res.json();
+    };
+
+    let data = await fetchNode('id,name,username');
+    if (data.error) {
+      const msg = String(data.error.message || '').toLowerCase();
+      // Some tokens/nodes reject the deprecated `username` field on newer Graph
+      // behavior; retry without it so a valid token still verifies.
+      if (data.error.code === 12 || msg.includes('username')) {
+        data = await fetchNode('id,name');
+      }
+    }
+
     if (data.error) {
       if (metaRate.isRateLimitError(data.error)) {
         metaRate.markRateLimited();
